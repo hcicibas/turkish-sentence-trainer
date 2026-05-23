@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 
-const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
+const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
 
 const THEMES = [
   "daily routines",
@@ -24,8 +24,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  if (!ANTHROPIC_API_KEY) {
-    return res.status(500).json({ error: "ANTHROPIC_API_KEY is not configured" });
+  if (!OPENAI_API_KEY) {
+    return res.status(500).json({ error: "OPENAI_API_KEY is not configured" });
   }
 
   const { level, userName } = req.body;
@@ -55,18 +55,18 @@ Session ID: ${sessionId}
 Return JSON array with fields: turkish, english, hint, theme`;
 
   try {
-    const response = await fetch("https://api.anthropic.com/v1/messages", {
+    const response = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "x-api-key": ANTHROPIC_API_KEY,
-        "anthropic-version": "2023-06-01",
+        Authorization: `Bearer ${OPENAI_API_KEY}`,
       },
       body: JSON.stringify({
-        model: "claude-haiku-4-5-20251001",
-        max_tokens: 2048,
-        system: SYSTEM_PROMPT,
-        messages: [{ role: "user", content: prompt }],
+        model: "gpt-4o-mini",
+        messages: [
+          { role: "system", content: SYSTEM_PROMPT },
+          { role: "user", content: prompt },
+        ],
         temperature: 1.0,
       }),
     });
@@ -75,11 +75,11 @@ Return JSON array with fields: turkish, english, hint, theme`;
       const errorBody = await response.text();
       return res
         .status(response.status)
-        .json({ error: `Anthropic API error (${response.status}): ${errorBody}` });
+        .json({ error: `OpenAI API error (${response.status}): ${errorBody}` });
     }
 
-    const data = await response.json();
-    const text: string = data.content[0].text;
+    const data = (await response.json()) as { choices: { message: { content: string } }[] };
+    const text = data.choices[0].message.content;
 
     const jsonMatch = text.match(/\[[\s\S]*\]/);
     if (!jsonMatch) {
